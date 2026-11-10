@@ -119,9 +119,40 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<AuthRateLimitOptions>()
+    .Bind(builder.Configuration.GetSection("AuthRateLimits"))
+    .Validate(o => o.LoginAttemptsPerAccount > 0 && o.AccountWindowMinutes > 0
+        && o.MaxTrackedAccounts > 0 && o.LoginRequestsPerMinute > 0
+        && o.RegistrationRequestsPerMinute > 0 && o.GlobalRequestsPerMinute > 0,
+        "Authentication rate limits must be positive.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<AuthAttemptLimiter>();
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var authLimits = builder.Configuration.GetSection("AuthRateLimits").Get<AuthRateLimitOptions>() ?? new();
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/api/public/auth")
+            ? RateLimitPartition.GetFixedWindowLimiter("auth", _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authLimits.GlobalRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            })
+            : RateLimitPartition.GetNoLimiter("other"));
+    foreach (var policy in new[] { "auth-login", "auth-register" })
+    {
+        options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = policy == "auth-login" ? authLimits.LoginRequestsPerMinute : authLimits.RegistrationRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    }
     options.AddPolicy("model-demo", httpContext =>
     {
         var clientAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";

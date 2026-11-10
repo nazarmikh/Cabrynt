@@ -41,6 +41,10 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             {
                 ["ConnectionStrings:Postgres"] = _postgresConnectionString,
                 ["ConnectionStrings__Postgres"] = _postgresConnectionString,
+                ["AuthRateLimits:GlobalRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:LoginRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:RegistrationRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:LoginAttemptsPerAccount"] = "10000",
                 ["Admin:Email"] = IntegrationTestData.AdminEmail,
                 ["Admin__Email"] = IntegrationTestData.AdminEmail,
                 ["Admin:Password"] = IntegrationTestData.AdminPassword,

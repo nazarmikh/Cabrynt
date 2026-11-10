@@ -46,9 +46,9 @@ public static class AuthEndpoints
             {
                 return Results.Conflict(new { message = ex.Message });
             }
-            catch (DbUpdateException ex)
+            catch (DbUpdateException)
             {
-                return Results.UnprocessableEntity(new { message = ex.Message });
+                return Results.UnprocessableEntity(new { message = "Registration could not be completed." });
             }
             catch (ArgumentException ex)
             {
@@ -60,13 +60,14 @@ public static class AuthEndpoints
             }
 
 
-        });
+        }).RequireRateLimiting("auth-register");
 
         app.MapPost("/api/public/auth/login", async (
             LoginRequestDto request,
             IValidator<LoginRequestDto> validator,
             IAuthService authService,
-            HttpContext httpContext) =>
+            HttpContext httpContext,
+            AuthAttemptLimiter attemptLimiter) =>
         {
             var validation = await validator.ValidateAsync(request);
             if (!validation.IsValid)
@@ -76,6 +77,9 @@ public static class AuthEndpoints
                         .GroupBy(e => e.PropertyName)
                         .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
             }
+
+            if (!attemptLimiter.TryAcquire(request.Email))
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
             LoginResponseDto? loginResult = await authService.LoginAsync(request);
             if (loginResult is null)
@@ -102,7 +106,7 @@ public static class AuthEndpoints
 
 
             return Results.Ok(loginResult);
-        });
+        }).RequireRateLimiting("auth-login");
 
         app.MapPost("/api/public/auth/logout", async (HttpContext httpContext) =>
         {
