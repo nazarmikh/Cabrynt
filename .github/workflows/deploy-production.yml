@@ -3,12 +3,12 @@ name: Deploy Production
 on:
   workflow_dispatch:
     inputs:
-      backend_image_tag:
-        description: 'Immutable backend image tag, for example sha-<commit>'
+      backend_image_digest:
+        description: 'Backend image digest, sha256:<64 lowercase hex characters>'
         required: true
         type: string
-      osrm_image_tag:
-        description: 'Immutable OSRM image tag, for example sha-<commit>'
+      osrm_image_digest:
+        description: 'OSRM image digest, sha256:<64 lowercase hex characters>'
         required: true
         type: string
 
@@ -30,10 +30,20 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate immutable image references
+        env:
+          BACKEND_DIGEST: ${{ inputs.backend_image_digest }}
+          OSRM_DIGEST: ${{ inputs.osrm_image_digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BACKEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Invalid backend digest"; exit 1; }
+          [[ "$OSRM_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Invalid OSRM digest"; exit 1; }
 
       - name: Sign in to Azure with OpenID Connect
-        uses: azure/login@v2
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -41,11 +51,14 @@ jobs:
 
       - name: Deploy Azure resources
         env:
+          BACKEND_DIGEST: ${{ inputs.backend_image_digest }}
+          OSRM_DIGEST: ${{ inputs.osrm_image_digest }}
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
           FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN }}
         run: |
+          set -euo pipefail
           migration_job_name="$(az deployment sub create \
             --name "cabrynt-${GITHUB_RUN_ID}" \
             --location "$AZURE_LOCATION" \
@@ -57,8 +70,8 @@ jobs:
               adminEmail="$ADMIN_EMAIL" \
               adminPassword="$ADMIN_PASSWORD" \
               frontendOrigin="$FRONTEND_ORIGIN" \
-              backendImage="$BACKEND_IMAGE:${{ inputs.backend_image_tag }}" \
-              osrmImage="$OSRM_IMAGE:${{ inputs.osrm_image_tag }}" \
+              backendImage="$BACKEND_IMAGE@$BACKEND_DIGEST" \
+              osrmImage="$OSRM_IMAGE@$OSRM_DIGEST" \
             --query properties.outputs.migrationJobName.value \
             --output tsv)"
 

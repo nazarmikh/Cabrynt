@@ -85,3 +85,11 @@ The OSRM graph is a long-lived operational artifact. Rebuild and upload it only 
 ## Budget alert
 
 Create the budget separately in Azure Portal after the application deployment. Cost-management permissions on this Azure subscription cannot be used by the GitHub deployment identity, and an alert must not block application releases. Use the `rg-cabrynt-prod-frc` resource group, a monthly EUR 45 cost budget, and email notifications at 50%, 75%, and 90%.
+
+
+### Security release checks
+Image publication waits for the reusable backend and frontend checks. Actions are pinned to commit IDs.
+Deploy Production now takes `backend_image_digest` and `osrm_image_digest` (not tags).
+Use the digest printed by the corresponding image build, in `sha256:<64 lowercase hex>` format.
+The workflow validates both values before Azure login and deploys `image@digest` references.
+Branch rules, environment approvals and Azure OIDC restrictions must still be configured in the hosting accounts.
