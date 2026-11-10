@@ -74,10 +74,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateClientWithoutCookies()
     {
-        return CreateClient(new WebApplicationFactoryClientOptions
-        {
-            HandleCookies = false
-        });
+        return CreateDefaultClient(new Uri("http://localhost"), new CsrfTestHandler());
     }
 
     protected override void Dispose(bool disposing)

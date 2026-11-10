@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 ProductionConfigurationValidator.Validate(builder.Configuration, builder.Environment);
 
 builder.Services.AddCabryntDataProtection(builder.Configuration);
+builder.Services.AddCabryntCsrf(builder.Environment);
 builder.Services.AddCabryntForwardedHeaders(builder.Configuration);
 
 // Hasher
@@ -279,6 +280,7 @@ app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseCabryntCsrf();
 
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
