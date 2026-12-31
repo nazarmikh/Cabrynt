@@ -6,9 +6,14 @@ USER root
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home --uid 10001 osrm \
+    && mkdir -p /data \
+    && chown -R osrm:osrm /data
 
 COPY start-osrm.sh /usr/local/bin/start-osrm
 RUN chmod +x /usr/local/bin/start-osrm
+
+USER osrm
 
 ENTRYPOINT ["/usr/local/bin/start-osrm"]
