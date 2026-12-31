@@ -1,6 +1,6 @@
 # Production Configuration
 
-This document describes Cabrynt's production configuration and the guardrails used by its Vercel and Azure deployment. The frontend is hosted on Vercel; the backend, PostgreSQL database, and internal OSRM service run on Azure.
+This document describes Cabrynt's production configuration and the guardrails used by its Vercel and Azure deployment architecture. The live cloud deployment is currently stopped; these settings serve as the reference when redeploying the frontend on Vercel and the backend, PostgreSQL database, and internal OSRM service on Azure.
 
 ## Required Values
 

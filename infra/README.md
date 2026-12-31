@@ -1,6 +1,6 @@
 # Azure Infrastructure
 
-This directory defines Cabrynt's Azure production foundation in Bicep. It creates the shared resources before any application containers are deployed.
+This directory defines Cabrynt's Azure production foundation in Bicep. The production environment is currently stopped/decommissioned; these templates remain available to re-provision the shared resources on demand before any application containers are deployed.
 
 ## Resources
 
@@ -32,11 +32,11 @@ Copy-Item infra/parameters/production.bicepparam.example infra/parameters/produc
 
 Replace the administrator email, frontend origin, and immutable GHCR image tags. Keep the copied file local. Passwords are never placed in the parameter file or committed to Git.
 
-Use a long unique password and preview the deployment before creating resources:
+Use a long unique password and preview the deployment before creating resources (reading passwords as secure strings avoids echoing them in the terminal):
 
 ```powershell
-$postgresPassword = Read-Host 'PostgreSQL administrator password'
-$adminPassword = Read-Host 'Cabrynt administrator password'
+$postgresPassword = Read-Host 'PostgreSQL administrator password' -AsSecureString | ConvertFrom-SecureString -AsPlainText
+$adminPassword = Read-Host 'Cabrynt administrator password' -AsSecureString | ConvertFrom-SecureString -AsPlainText
 
 az deployment sub what-if `
   --location francecentral `
@@ -44,7 +44,11 @@ az deployment sub what-if `
   --parameters infra/parameters/production.bicepparam `
   postgresAdministratorPassword="$postgresPassword" `
   adminPassword="$adminPassword"
+
+Remove-Variable postgresPassword, adminPassword
 ```
+
+> Avoid passing literal passwords directly on the command line so they are not recorded in shell history. In production releases, prefer the GitHub Actions deployment workflow backed by repository secrets.
 
 `what-if` validates the deployment plan but does not create resources. Do not run a real deployment until the generated plan has been reviewed.
 

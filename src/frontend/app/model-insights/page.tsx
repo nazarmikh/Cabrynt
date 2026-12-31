@@ -161,7 +161,7 @@ export default function ModelInsightsPage() {
             <ul className="mt-4 space-y-2 text-sm leading-6 text-[#556070]">
               <li>Porto routes only.</li>
               <li>OSRM route duration and distance provide the routing baseline.</li>
-              <li>Quote-time calendar, weather, route, and historical-congestion features provide context.</li>
+              <li>Quote-time calendar, weather, and route features provide context.</li>
               <li>ONNX Runtime serves the residual model within the ASP.NET Core API.</li>
             </ul>
           </div>

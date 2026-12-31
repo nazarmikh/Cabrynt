@@ -8,6 +8,8 @@
 
 ## Production Deployment Decisions
 
+The live deployment is currently stopped; the decisions below record the reference cloud architecture.
+
 - The frontend is deployed independently on Vercel because it is a static Next.js workload with low operational overhead.
 - The backend and private OSRM service run as separate Azure Container Apps. This keeps the public API isolated from the routing process while allowing the backend to call OSRM through internal ingress.
 - PostgreSQL uses Azure Database for PostgreSQL Flexible Server in a private delegated subnet. The application database is not exposed to the public internet.
