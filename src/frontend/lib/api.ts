@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000"
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5113"
 
 export class ApiError extends Error {
   status: number
@@ -13,14 +13,47 @@ export class ApiError extends Error {
 }
 
 async function parseResponse(response: Response) {
+  if (response.status === 204) {
+    return null
+  }
+
   const contentType = response.headers.get("content-type") ?? ""
 
-  if (contentType.includes("application/json")) {
-    return response.json()
+  if (contentType.includes("json")) {
+    const raw = await response.text()
+    return raw ? JSON.parse(raw) : null
   }
 
   const text = await response.text()
   return text || null
+}
+
+function extractErrorMessage(data: unknown, fallback: string): string {
+  if (typeof data === "object" && data !== null) {
+    const record = data as Record<string, unknown>
+
+    if (typeof record.message === "string" && record.message.trim().length > 0) {
+      return record.message
+    }
+
+    if (typeof record.errors === "object" && record.errors !== null) {
+      for (const value of Object.values(record.errors as Record<string, unknown>)) {
+        if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim().length > 0) {
+          return value[0]
+        }
+      }
+    }
+
+    if (typeof record.detail === "string" && record.detail.trim().length > 0) {
+      return record.detail
+    }
+
+    if (typeof record.title === "string" && record.title.trim().length > 0) {
+      return record.title
+    }
+  }
+
+  return fallback
 }
 
 let csrfToken: Promise<string> | undefined
@@ -71,10 +104,7 @@ export async function apiRequest<T>(
   const data = await parseResponse(response)
 
   if (!response.ok) {
-    const message =
-      typeof data === "object" && data !== null && "message" in data
-        ? String((data as { message: unknown }).message)
-        : response.statusText || "Request failed"
+    const message = extractErrorMessage(data, response.statusText || "Request failed")
 
     throw new ApiError(message, response.status, data)
   }

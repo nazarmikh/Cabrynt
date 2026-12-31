@@ -44,3 +44,44 @@ test("failed CSRF initialization sends no write and can be retried", async () =>
     assert.equal(writes, 1)
   } finally { globalThis.fetch = originalFetch }
 })
+
+test("extracts ProblemDetails validation errors, detail messages, and handles 204 responses", async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    if (url.endsWith("/validation")) {
+      return new Response(
+        JSON.stringify({
+          title: "One or more validation errors occurred.",
+          errors: { Subject: ["Ticket subject cannot exceed 200 characters."] },
+        }),
+        { status: 400, headers: { "content-type": "application/problem+json" } }
+      )
+    }
+    if (url.endsWith("/detail")) {
+      return new Response(
+        JSON.stringify({
+          title: "An error occurred",
+          detail: "Service temporarily unavailable.",
+        }),
+        { status: 500, headers: { "content-type": "application/problem+json" } }
+      )
+    }
+    if (url.endsWith("/empty")) {
+      return new Response(null, { status: 204 })
+    }
+    return Response.json({ token: "test-token" })
+  }
+  try {
+    const { apiRequest } = await import("../lib/api.ts?problem-details")
+    await assert.rejects(
+      apiRequest("/validation"),
+      (err) => err.status === 400 && err.message === "Ticket subject cannot exceed 200 characters."
+    )
+    await assert.rejects(
+      apiRequest("/detail"),
+      (err) => err.status === 500 && err.message === "Service temporarily unavailable."
+    )
+    const emptyResult = await apiRequest("/empty")
+    assert.equal(emptyResult, null)
+  } finally { globalThis.fetch = originalFetch }
+})

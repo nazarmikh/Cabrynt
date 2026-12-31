@@ -23,8 +23,13 @@ export function DashboardHeader({ user }: HeaderProps) {
     .toUpperCase()
 
   const handleLogout = async () => {
-    await apiRequest("/api/public/auth/logout", { method: "POST" })
-    router.push("/login")
+    try {
+      await apiRequest("/api/public/auth/logout", { method: "POST" })
+    } catch {
+      // Ignore logout network failures and return to sign-in.
+    } finally {
+      router.push("/login")
+    }
   }
 
   return (

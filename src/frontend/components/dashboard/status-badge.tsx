@@ -28,7 +28,7 @@ function getVariantFromStatus(status: string): StatusVariant {
   if (["completed", "active", "resolved", "success", "operational"].includes(lower)) {
     return "success"
   }
-  if (["requested", "pending", "in_progress", "in progress", "en_route", "en route"].includes(lower)) {
+  if (["requested", "pending", "inprogress", "in_progress", "in progress", "en_route", "en route"].includes(lower)) {
     return "info"
   }
   if (["warning", "maintenance", "medium"].includes(lower)) {
@@ -47,6 +47,7 @@ export function StatusBadge({ status, variant, className }: StatusBadgeProps) {
   // Format status for display
   const displayStatus = status
     .replace(/_/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\b\w/g, (c) => c.toUpperCase())
 
   return (

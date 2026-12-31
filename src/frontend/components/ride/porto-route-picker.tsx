@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { Coordinates } from "@/lib/location"
 
@@ -34,6 +34,8 @@ export function PortoRoutePicker({
   const markers = useRef<import("leaflet").LayerGroup | null>(null)
   const activePointRef = useRef(activePoint)
   const onPointSelectRef = useRef(onPointSelect)
+  const [isMapReady, setIsMapReady] = useState(false)
+  const [boundsError, setBoundsError] = useState<string | null>(null)
 
   useEffect(() => {
     activePointRef.current = activePoint
@@ -64,17 +66,23 @@ export function PortoRoutePicker({
 
       markers.current = loadedLeaflet.layerGroup().addTo(mapInstance)
       mapInstance.on("click", (event) => {
-        const coordinates = {
-          latitude: Number(event.latlng.lat.toFixed(6)),
-          longitude: Number(event.latlng.lng.toFixed(6)),
+        const latitude = Number(event.latlng.lat.toFixed(6))
+        const longitude = Number(event.latlng.lng.toFixed(6))
+        const [[minLat, minLng], [maxLat, maxLng]] = portoBounds
+        if (latitude < minLat || latitude > maxLat || longitude < minLng || longitude > maxLng) {
+          setBoundsError("Select a point inside the Porto service area.")
+          return
         }
-        onPointSelectRef.current(activePointRef.current, coordinates)
+        setBoundsError(null)
+        onPointSelectRef.current(activePointRef.current, { latitude, longitude })
       })
       map.current = mapInstance
+      setIsMapReady(true)
     })
 
     return () => {
       disposed = true
+      setIsMapReady(false)
       map.current?.remove()
       map.current = null
       markers.current = null
@@ -117,7 +125,7 @@ export function PortoRoutePicker({
         { color: "#475569", dashArray: "6 6", weight: 2 }
       ).addTo(markers.current)
     }
-  }, [pickup, destination])
+  }, [pickup, destination, isMapReady])
 
   return (
     <div className="space-y-3">
@@ -138,6 +146,7 @@ export function PortoRoutePicker({
         </Button>
       </div>
       <div ref={mapElement} className="h-80 overflow-hidden rounded-md border" aria-label="Porto route map" />
+      {boundsError && <p className="text-xs text-destructive">{boundsError}</p>}
     </div>
   )
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DataTable } from "@/components/dashboard/data-table"
@@ -9,7 +10,7 @@ import { StatusBadge } from "@/components/dashboard/status-badge"
 import { apiRequest } from "@/lib/api"
 import type { RideResponse } from "@/lib/backend-types"
 import { formatCurrency, formatShortDate } from "@/lib/format"
-import { Search, Car, Calendar, MapPin, Sparkles } from "lucide-react"
+import { Search, Car, Calendar, MapPin, Sparkles, Loader2 } from "lucide-react"
 
 type RideRow = RideResponse & { id: string }
 
@@ -18,7 +19,25 @@ export default function RideHistoryPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [rides, setRides] = useState<RideRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [cancelingRideId, setCancelingRideId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const handleCancelRide = async (rideId: number) => {
+    try {
+      setCancelingRideId(rideId)
+      setError(null)
+      await apiRequest(`/api/public/rides/${rideId}`, { method: "DELETE" })
+      setRides((current) =>
+        current.map((ride) =>
+          ride.rideId === rideId ? { ...ride, rideStatus: "Canceled" } : ride
+        )
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to cancel ride.")
+    } finally {
+      setCancelingRideId(null)
+    }
+  }
 
   useEffect(() => {
     const loadRides = async () => {
@@ -124,6 +143,31 @@ export default function RideHistoryPage() {
       header: "Status",
       cell: (ride: RideRow) => <StatusBadge status={ride.rideStatus} />,
     },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (ride: RideRow) =>
+        ride.rideStatus === "Requested" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={cancelingRideId === ride.rideId}
+            onClick={() => void handleCancelRide(ride.rideId)}
+          >
+            {cancelingRideId === ride.rideId ? (
+              <>
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                Canceling...
+              </>
+            ) : (
+              "Cancel"
+            )}
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+      className: "text-right",
+    },
   ]
 
   const requestedPrice = filteredRides
@@ -185,7 +229,7 @@ export default function RideHistoryPage() {
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Requested">Requested</SelectItem>
-                <SelectItem value="Cancelled">Cancelled</SelectItem>
+                <SelectItem value="Canceled">Canceled</SelectItem>
               </SelectContent>
             </Select>
           </div>
