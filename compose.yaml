@@ -11,10 +11,6 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Cors__AllowedOrigins: ${Cors__AllowedOrigins:-http://localhost:3000,http://localhost:3001}
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      JwtToken: ${JwtToken}
-      Jwt__Issuer: ${Jwt__Issuer}
-      Jwt__Audience: ${Jwt__Audience}
-      Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes}
       Admin__Email: ${Admin__Email}
       Admin__Password: ${Admin__Password}
       DataProtection__ApplicationName: ${DataProtection__ApplicationName:-Cabrynt}

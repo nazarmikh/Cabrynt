@@ -90,10 +90,6 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     private void ConfigureTestEnvironment()
     {
-        SetEnvironmentVariable("JwtToken", "integration-test-secret-key-with-enough-length");
-        SetEnvironmentVariable("Jwt__Issuer", "Cabrynt");
-        SetEnvironmentVariable("Jwt__Audience", "CabryntClient");
-        SetEnvironmentVariable("Jwt__ExpiryMinutes", "60");
         SetEnvironmentVariable("Admin__Email", IntegrationTestData.AdminEmail);
         SetEnvironmentVariable("Admin__Password", IntegrationTestData.AdminPassword);
     }

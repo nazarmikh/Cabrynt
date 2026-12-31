@@ -30,10 +30,6 @@ jobs:
 
     env:
       ConnectionStrings__Postgres: Host=localhost;Port=5432;Database=CabryntPostgres;Username=postgres;Password=change-me
-      JwtToken: change-me-to-a-long-random-secret-for-ci
-      Jwt__Issuer: Cabrynt
-      Jwt__Audience: CabryntClient
-      Jwt__ExpiryMinutes: 60
       Admin__Email: admin@cabrynt.test
       Admin__Password: AdminPassword123!
 
@@ -88,10 +84,6 @@ jobs:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: change-me
       ConnectionStrings__Postgres: Host=localhost;Port=5432;Database=CabryntPostgres;Username=postgres;Password=change-me
-      JwtToken: change-me-to-a-long-random-secret-for-ci
-      Jwt__Issuer: Cabrynt
-      Jwt__Audience: CabryntClient
-      Jwt__ExpiryMinutes: 60
       Admin__Email: admin@cabrynt.test
       Admin__Password: AdminPassword123!
 

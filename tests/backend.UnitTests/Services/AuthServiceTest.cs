@@ -100,8 +100,5 @@ public class AuthServiceTest
             _passengers.Add(passenger);
             return Task.CompletedTask;
         }
-
-        public Task UpdatePassengerLoyaltyPointsByIdAsync(int userId, int newLoyaltyPoints)
-            => Task.CompletedTask;
     }
 }

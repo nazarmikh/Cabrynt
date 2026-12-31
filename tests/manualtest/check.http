@@ -1,24 +1,30 @@
 @host = http://localhost:5113
-@runId = teacher02
+@runId = demo01
 @adminEmail = admin@cabrynt.test
 @adminPassword = AdminPassword123!
 
-# Cookie auth note:
-# The REST client stores the Cabrynt.Auth cookie from the latest login response.
-# Only one user session is active at a time for this host, so run the matching
-# Admin, Passenger, or Vehicle login before requests that require that role.
+# Cookie auth + CSRF note:
+# 1. Run "Get CSRF token" before any POST/PATCH/DELETE request, and copy the
+#    returned token value into @csrfToken (your REST client must also keep the
+#    Cabrynt.Csrf cookie from that response).
+# 2. The REST client stores the Cabrynt.Auth cookie from the latest login response.
+#    Re-fetch a CSRF token after login/logout since tokens are bound to identity.
 
-@rideId = 
+@csrfToken =
+@rideId =
 @ticketId =
-@maintenanceId =
-# Optional for vehicle and maintenance requests.
-@vehicleId = 
+
+###
+# 0. Get CSRF token
+GET {{host}}/api/public/auth/csrf
+Accept: application/json
 
 ###
 # 1. Admin login
 POST {{host}}/api/public/auth/login
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
   "email": "{{adminEmail}}",
@@ -30,12 +36,13 @@ Accept: application/json
 POST {{host}}/api/public/auth/register
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
-  "email": "teacher-passenger-{{runId}}@cabrynt.test",
+  "email": "demo-passenger-{{runId}}@cabrynt.test",
   "password": "StrongPass123!",
-  "name": "Teacher Demo Passenger",
-  "homeAddress": "Demo Avenue 1, Ghent",
+  "name": "Demo Passenger",
+  "homeAddress": "Avenida dos Aliados 1, Porto",
   "preferredPaymentMethod": "Card"
 }
 
@@ -44,9 +51,10 @@ Accept: application/json
 POST {{host}}/api/public/auth/login
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
-  "email": "teacher-passenger-{{runId}}@cabrynt.test",
+  "email": "demo-passenger-{{runId}}@cabrynt.test",
   "password": "StrongPass123!"
 }
 
@@ -56,78 +64,59 @@ GET {{host}}/api/public/auth/me
 Accept: application/json
 
 ###
-# 5. Optional setup only:
-# Run Admin login again before this request if Passenger login was the latest login.
-# Register a dedicated vehicle if you want to demonstrate the admin-only vehicle endpoint.
-# Otherwise keep @vehicleId pointed at an existing seeded/simulated vehicle and skip to step 6.
-POST {{host}}/api/private/vehicles
+# 5. Get ride quote
+POST {{host}}/api/public/rides/quote
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
-  "vin": "1HGCM82633A00{{runId}}",
-  "licencePlate": "TCH-{{runId}}",
-  "model": "Tesla Model Y",
-  "vehicleType": "Standard",
-  "year": 2024,
-  "systemEmail": "teacher-vehicle-{{runId}}@cabrynt.test",
-  "systemPassword": "StrongPass123!"
-}
-
-###
-# 6. Optional setup only:
-# Vehicle login for the newly registered vehicle.
-# Copy the returned vehicleId into @vehicleId if you use the dedicated vehicle flow above.
-POST {{host}}/api/public/auth/login
-Content-Type: application/json
-Accept: application/json
-
-{
-  "email": "teacher-vehicle-{{runId}}@cabrynt.test",
-  "password": "StrongPass123!"
-}
-
-###
-# 7. Create ride request
-# Run Passenger login again before this request if Vehicle login was the latest login.
-# Copy rideId from the response into @rideId above.
-POST {{host}}/api/public/rides
-Content-Type: application/json
-Accept: application/json
-
-{
-  "departureLocation": "Aliados",
-  "destinationLocation": "Boavista",
   "departureLatitude": 41.149,
   "departureLongitude": -8.611,
   "destinationLatitude": 41.16,
   "destinationLongitude": -8.64,
-  "preferredVehicleType": "Standard"
+  "preferredServiceTier": "Standard"
 }
 
 ###
-# 8. List ride requests
+# 6. Create ride request
+# Copy rideId from the response into @rideId above.
+POST {{host}}/api/public/rides
+Content-Type: application/json
+Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "departureLatitude": 41.149,
+  "departureLongitude": -8.611,
+  "destinationLatitude": 41.16,
+  "destinationLongitude": -8.64,
+  "preferredServiceTier": "Standard"
+}
+
+###
+# 7. List ride requests
 GET {{host}}/api/public/rides
 Accept: application/json
 
 ###
-# 9. Get ride request by id
+# 8. Get ride request by id
 GET {{host}}/api/public/rides/{{rideId}}
 Accept: application/json
 
 ###
-# 10. Cancel a ride request
-# Run Passenger login again before this request.
+# 9. Cancel a ride request
 DELETE {{host}}/api/public/rides/{{rideId}}
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 ###
-# 11. Create support ticket
-# Run Passenger login again before this request.
+# 10. Create support ticket
 # Copy ticketId from the response into @ticketId above.
 POST {{host}}/api/public/tickets
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
   "subject": "Ride quality issue",
@@ -136,37 +125,16 @@ Accept: application/json
 }
 
 ###
-# 12. List passenger tickets
+# 11. List passenger tickets
 GET {{host}}/api/public/tickets
 Accept: application/json
 
 ###
-# 13. Get ticket by id
+# 12. Get ticket by id
 GET {{host}}/api/public/tickets/{{ticketId}}
 Accept: application/json
 
 ###
-# 14. Create maintenance record
-# Run Admin login again before this request.
-# Copy maintenanceId from the response into @maintenanceId above.
-POST {{host}}/api/private/vehicles/{{vehicleId}}/maintenances
-Content-Type: application/json
-Accept: application/json
-
-{
-  "serviceDate": "2026-04-16T12:00:00Z",
-  "description": "Quarterly inspection and brake calibration",
-  "technicianName": "Alex Maintenance",
-  "cost": 249.99,
-  "nextInspectionMileage": 60000
-}
-
-###
-# 15. List maintenance records for the vehicle
-GET {{host}}/api/private/vehicles/{{vehicleId}}/maintenances
-Accept: application/json
-
-###
-# 16. Get maintenance by id
-GET {{host}}/api/private/vehicles/{{vehicleId}}/maintenances/{{maintenanceId}}
+# 13. Admin model status (re-login as Admin first)
+GET {{host}}/api/private/model-status
 Accept: application/json

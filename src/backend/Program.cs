@@ -1,5 +1,4 @@
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Identity;
 using Project.Services;
 using Project.Endpoints;
@@ -99,7 +98,6 @@ builder.Services
 
 // Validation
 
-builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 
 builder.Services.AddCors(options =>
