@@ -119,7 +119,7 @@ public static class ProductionConfigurationValidator
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
             || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            errors.Add($"{key} must be an HTTPS URL when model inference is enabled.");
+            errors.Add($"{key} must be a valid HTTPS URL.");
         }
     }
 }

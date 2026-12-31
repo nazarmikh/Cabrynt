@@ -26,7 +26,8 @@ public class PassengerRepository : IPassengerRepository
 
     public async Task<User?> GetUserByEmailAsync(string email)
     {
-        return await _appDbContext.Users.FirstOrDefaultAsync(e => e.Email == email);
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return await _appDbContext.Users.FirstOrDefaultAsync(e => e.Email.ToLower() == normalizedEmail);
     }
 
     public async Task<User?> GetUserByIdAsync(int userId)

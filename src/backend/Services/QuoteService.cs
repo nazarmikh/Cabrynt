@@ -54,7 +54,7 @@ public sealed class QuoteService : IQuoteService
             distance,
             duration,
             rideRequest.PreferredServiceTier,
-            quoteRequestedAt.UtcDateTime);
+            PortoTime.Convert(quoteRequestedAt).DateTime);
 
         return new QuoteCalculation(
             breakdown,

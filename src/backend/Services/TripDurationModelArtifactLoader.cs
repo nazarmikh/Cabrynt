@@ -9,6 +9,8 @@ public sealed class TripDurationModelArtifactLoader
 {
     private const string ModelFileName = "trip-duration-residual.onnx";
     private const string MetadataFileName = "trip-duration-residual.metadata.json";
+    private const long MaxModelArtifactBytes = 50L * 1024L * 1024L;
+    private const long MaxMetadataBytes = 1024L * 1024L;
     private static readonly JsonSerializerOptions MetadataJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
@@ -45,7 +47,8 @@ public sealed class TripDurationModelArtifactLoader
             catch (Exception exception) when (exception is HttpRequestException
                 or IOException
                 or JsonException
-                or InvalidOperationException)
+                or InvalidOperationException
+                || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
             {
                 _logger.LogWarning(
                     exception,
@@ -69,8 +72,17 @@ public sealed class TripDurationModelArtifactLoader
 
     private async Task<string> DownloadAndCacheAsync(CancellationToken cancellationToken)
     {
-        var modelBytes = await _httpClient.GetByteArrayAsync(_options.ModelArtifactUrl, cancellationToken);
-        var metadataJson = await _httpClient.GetStringAsync(_options.MetadataUrl, cancellationToken);
+        var modelBytes = await DownloadBoundedBytesAsync(
+            _options.ModelArtifactUrl,
+            MaxModelArtifactBytes,
+            "model artifact",
+            cancellationToken);
+        var metadataBytes = await DownloadBoundedBytesAsync(
+            _options.MetadataUrl,
+            MaxMetadataBytes,
+            "model metadata",
+            cancellationToken);
+        var metadataJson = System.Text.Encoding.UTF8.GetString(metadataBytes);
         ValidateArtifact(modelBytes, metadataJson);
 
         var paths = GetCachePaths();
@@ -129,6 +141,13 @@ public sealed class TripDurationModelArtifactLoader
             throw new InvalidOperationException("Trip duration model checksum verification failed.");
         }
 
+        if (!string.IsNullOrWhiteSpace(_options.ExpectedSha256)
+            && !string.Equals(checksum, _options.ExpectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Trip duration model checksum does not match the pinned ExpectedSha256 configuration.");
+        }
+
         if (metadata.Input is null
             || metadata.Output is null
             || !string.Equals(metadata.Input.Name, TripDurationModelContract.InputName, StringComparison.Ordinal)
@@ -151,14 +170,76 @@ public sealed class TripDurationModelArtifactLoader
             Path.Combine(directory, MetadataFileName));
     }
 
+    private async Task<byte[]> DownloadBoundedBytesAsync(
+        string url,
+        long maxBytes,
+        string label,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(
+            url,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        if (response.Content.Headers.ContentLength is long contentLength && contentLength > maxBytes)
+        {
+            throw new InvalidOperationException(
+                $"Trip duration {label} exceeds the maximum allowed size of {maxBytes} bytes.");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        long totalRead = 0;
+
+        while (true)
+        {
+            var bytesRead = await stream.ReadAsync(chunk, cancellationToken);
+            if (bytesRead == 0)
+            {
+                break;
+            }
+
+            totalRead += bytesRead;
+            if (totalRead > maxBytes)
+            {
+                throw new InvalidOperationException(
+                    $"Trip duration {label} exceeds the maximum allowed size of {maxBytes} bytes.");
+            }
+
+            buffer.Write(chunk, 0, bytesRead);
+        }
+
+        return buffer.ToArray();
+    }
+
     private static async Task WriteAtomicallyAsync(
         string destinationPath,
         byte[] contents,
         CancellationToken cancellationToken)
     {
-        var temporaryPath = destinationPath + ".tmp";
-        await File.WriteAllBytesAsync(temporaryPath, contents, cancellationToken);
-        File.Move(temporaryPath, destinationPath, overwrite: true);
+        var temporaryPath = $"{destinationPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temporaryPath, contents, cancellationToken);
+            File.Move(temporaryPath, destinationPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (IOException)
+            {
+            }
+
+            throw;
+        }
     }
 
     private static Task WriteAtomicallyAsync(
@@ -255,20 +336,20 @@ public sealed class TripDurationModelInitializationService : IHostedService
             return;
         }
 
-        var modelPath = await _artifactLoader.GetVerifiedModelPathAsync(cancellationToken);
-        if (modelPath is null)
-        {
-            _statusProvider.SetUnavailable(_options.ExpectedVersion);
-            _logger.LogWarning("Trip duration model is unavailable; quote estimates will use OSRM.");
-            return;
-        }
-
         try
         {
+            var modelPath = await _artifactLoader.GetVerifiedModelPathAsync(cancellationToken);
+            if (modelPath is null)
+            {
+                _statusProvider.SetUnavailable(_options.ExpectedVersion);
+                _logger.LogWarning("Trip duration model is unavailable; quote estimates will use OSRM.");
+                return;
+            }
+
             _predictorProvider.Load(modelPath);
             _statusProvider.SetReady(_options.ExpectedVersion);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _statusProvider.SetUnavailable(_options.ExpectedVersion);
             _logger.LogError(exception, "Trip duration model could not be initialized; quote estimates will use OSRM.");

@@ -20,6 +20,7 @@ public sealed class TripDurationModelOptions
     public string ModelArtifactUrl { get; set; } = string.Empty;
     public string MetadataUrl { get; set; } = string.Empty;
     public string ExpectedVersion { get; set; } = string.Empty;
+    public string ExpectedSha256 { get; set; } = string.Empty;
     public string CacheDirectory { get; set; } = "App_Data/models";
     public int DownloadTimeoutSeconds { get; set; } = 15;
 }
@@ -94,7 +95,15 @@ public sealed class OnnxTripDurationPredictor : ITripDurationPredictor, IDisposa
 
         _session = new InferenceSession(modelPath);
         _logger = logger;
-        ValidateModelContract();
+        try
+        {
+            ValidateModelContract();
+        }
+        catch
+        {
+            _session.Dispose();
+            throw;
+        }
 
         _logger.LogInformation("Loaded trip duration ONNX model from {ModelPath}", modelPath);
     }

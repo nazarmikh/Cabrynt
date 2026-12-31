@@ -12,7 +12,8 @@ public static class RideEndpoints
             RideRequestDto request,
             IValidator<RideRequestDto> validator,
             IRideService rideService,
-            ClaimsPrincipal token) =>
+            ClaimsPrincipal token,
+            ILoggerFactory loggerFactory) =>
         {
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
@@ -41,8 +42,10 @@ public static class RideEndpoints
             {
                 return Results.BadRequest(new { message = ex.Message });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.RideEndpoints")
+                    .LogError(ex, "Failed to create ride.");
                 return Results.Problem("Failed to create ride.");
             }
         }).RequireAuthorization("Passenger");
@@ -51,7 +54,8 @@ public static class RideEndpoints
             RideRequestDto request,
             IValidator<RideRequestDto> validator,
             IRideService rideService,
-            ClaimsPrincipal token) =>
+            ClaimsPrincipal token,
+            ILoggerFactory loggerFactory) =>
         {
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
@@ -74,8 +78,10 @@ public static class RideEndpoints
             {
                 return Results.BadRequest(new { message = ex.Message });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.RideEndpoints")
+                    .LogError(ex, "Failed to calculate ride quote.");
                 return Results.Problem("Failed to calculate ride quote.");
             }
         }).RequireAuthorization("Passenger");
@@ -83,7 +89,8 @@ public static class RideEndpoints
 
         app.MapGet("/api/public/rides", async (
             IRideService rideService,
-            ClaimsPrincipal token) =>
+            ClaimsPrincipal token,
+            ILoggerFactory loggerFactory) =>
         {
 
 
@@ -96,17 +103,20 @@ public static class RideEndpoints
                 }
                 return Results.Ok(response);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.RideEndpoints")
+                    .LogError(ex, "Failed to get rides.");
                 return Results.Problem("Failed to get rides.");
             }
         }).RequireAuthorization("Passenger");
 
 
-        app.MapGet("/api/public/rides/{rideId}", async (
+        app.MapGet("/api/public/rides/{rideId:int}", async (
             int rideId,
             IRideService rideService,
-            ClaimsPrincipal token) =>
+            ClaimsPrincipal token,
+            ILoggerFactory loggerFactory) =>
         {
 
 
@@ -121,8 +131,10 @@ public static class RideEndpoints
                     _ => Results.Unauthorized()
                 };
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.RideEndpoints")
+                    .LogError(ex, "Failed to get ride {RideId}.", rideId);
                 return Results.Problem("Failed to get ride.");
             }
         }).RequireAuthorization("Passenger");
@@ -130,7 +142,8 @@ public static class RideEndpoints
         app.MapDelete("/api/public/rides/{rideId:int}", async (
             int rideId,
             IRideService rideService,
-            ClaimsPrincipal token) =>
+            ClaimsPrincipal token,
+            ILoggerFactory loggerFactory) =>
         {
             try
             {
@@ -147,8 +160,10 @@ public static class RideEndpoints
                     _ => Results.Unauthorized()
                 };
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.RideEndpoints")
+                    .LogError(ex, "Failed to cancel ride {RideId}.", rideId);
                 return Results.Problem("Failed to cancel ride.");
             }
         }).RequireAuthorization("Passenger");

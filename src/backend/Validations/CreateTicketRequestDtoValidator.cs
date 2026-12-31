@@ -8,13 +8,15 @@ public class CreateTicketRequestDtoValidator : AbstractValidator<CreateTicketReq
     {
         RuleFor(x => x.Subject)
             .NotEmpty()
+            .WithMessage("Ticket subject is required.")
             .MaximumLength(200)
-            .WithMessage("Ticket subject is required.");
+            .WithMessage("Ticket subject cannot exceed 200 characters.");
 
         RuleFor(x => x.Description)
             .NotEmpty()
+            .WithMessage("Ticket description is required.")
             .MaximumLength(2000)
-            .WithMessage("Ticket description is required.");
+            .WithMessage("Ticket description cannot exceed 2000 characters.");
 
         RuleFor(x => x.TicketPriority)
             .IsInEnum()
