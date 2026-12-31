@@ -219,8 +219,11 @@ builder.Services
 
 
 
-builder.Services.AddAuthorization(o => o.AddPolicy("Admin", p => p.RequireRole("Admin")));
-builder.Services.AddAuthorization(o => o.AddPolicy("Passenger", p => p.RequireRole("Passenger")));
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy("Admin", p => p.RequireRole("Admin"));
+    o.AddPolicy("Passenger", p => p.RequireRole("Passenger"));
+});
 
 var app = builder.Build();
 
@@ -229,8 +232,24 @@ if (HostingConfiguration.UsesForwardedHeaders(app.Configuration))
     app.UseForwardedHeaders();
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+    context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+    await next(context);
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 if (HostingConfiguration.ShouldApplyMigrations(app.Configuration, app.Environment))
 {

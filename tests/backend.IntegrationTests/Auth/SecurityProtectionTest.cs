@@ -46,5 +46,32 @@ public sealed class SecurityProtectionTest
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/public/auth/logout", null)).StatusCode);
     }
 
+    [Fact]
+    public async Task DisallowedOriginIsRejectedEvenWithValidCsrfToken()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClientWithoutCookies();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/public/auth/logout");
+        request.Headers.Add("Origin", "https://attacker.invalid");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("Origin not allowed", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ResponsesIncludeSecurityHeaders()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClientWithoutCookies();
+
+        var response = await client.GetAsync("/health/live");
+
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+    }
+
     private sealed record TokenResponse(string Token);
 }

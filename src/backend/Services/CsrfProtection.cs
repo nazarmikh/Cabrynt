@@ -44,6 +44,30 @@ public static class CsrfProtection
                     await context.Response.WriteAsJsonAsync(new { message = "Invalid CSRF token." });
                     return;
                 }
+
+                if (context.Request.Headers.TryGetValue("Origin", out var originValues))
+                {
+                    var origin = originValues.ToString().Trim().TrimEnd('/');
+                    var allowedOrigins = new HashSet<string>(
+                        CorsOriginConfiguration.GetConfiguredOrigins(app.Configuration),
+                        StringComparer.OrdinalIgnoreCase)
+                    {
+                        $"{context.Request.Scheme}://{context.Request.Host}".TrimEnd('/')
+                    };
+
+                    if (app.Environment.IsDevelopment())
+                    {
+                        allowedOrigins.Add("http://localhost:3000");
+                        allowedOrigins.Add("http://localhost:3001");
+                    }
+
+                    if (string.IsNullOrEmpty(origin) || !allowedOrigins.Contains(origin))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        await context.Response.WriteAsJsonAsync(new { message = "Origin not allowed." });
+                        return;
+                    }
+                }
             }
             await next(context);
         });
