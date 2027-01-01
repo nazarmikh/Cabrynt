@@ -2,11 +2,21 @@ using System.Security.Claims;
 
 namespace Project.Services;
 
+public enum TicketReadStatus
+{
+    Success,
+    Unauthorized,
+    NotFound,
+    Forbidden
+}
+
+public sealed record TicketReadResult(TicketReadStatus Status, GetTicketByIdResponseDto? Ticket);
+
 public interface ITicketService
 {
     Task<CreateTicketResponseDto?> CreateTicketAsync(ClaimsPrincipal principal, CreateTicketRequestDto ticketDto);
     Task<GetAllTicketsResponseDto?> GetAllTicketsAsync(ClaimsPrincipal principal);
-    Task<GetTicketByIdResponseDto?> GetTicketByIdAsync(ClaimsPrincipal principal, int id);
+    Task<TicketReadResult> GetTicketByIdAsync(ClaimsPrincipal principal, int id);
     Task<List<AdminTicketResponseDto>> GetAdminTicketsAsync();
     Task<AdminTicketResponseDto?> UpdateTicketStatusAsync(int id, UpdateTicketStatusRequestDto request);
 }
@@ -94,24 +104,24 @@ public class TicketService : ITicketService
         return response;
     }
 
-    public async Task<GetTicketByIdResponseDto?> GetTicketByIdAsync(ClaimsPrincipal principal, int id)
+    public async Task<TicketReadResult> GetTicketByIdAsync(ClaimsPrincipal principal, int id)
     {
         var sub = principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
 
         if (!int.TryParse(sub, out var userId))
-            return null;
+            return new TicketReadResult(TicketReadStatus.Unauthorized, null);
 
         var passenger = await _passengerRepository.GetPassengerByIdAsync(userId);
         if (passenger == null)
-            return null;
+            return new TicketReadResult(TicketReadStatus.Unauthorized, null);
 
         var ticket = await _ticketRepository.GetTicketByIdAsync(id);
         if (ticket == null)
-            return null;
+            return new TicketReadResult(TicketReadStatus.NotFound, null);
 
         if (ticket.PassengerProfile.UserId != userId)
-            throw new UnauthorizedAccessException();
+            return new TicketReadResult(TicketReadStatus.Forbidden, null);
 
         GetTicketByIdResponseDto response = new GetTicketByIdResponseDto()
         {
@@ -123,7 +133,7 @@ public class TicketService : ITicketService
             ReportTime = ticket.ReportTime
         };
 
-        return response;
+        return new TicketReadResult(TicketReadStatus.Success, response);
     }
 
     public async Task<List<AdminTicketResponseDto>> GetAdminTicketsAsync()
@@ -146,8 +156,7 @@ public class TicketService : ITicketService
 
         _logger.LogInformation("Ticket {TicketId} status updated to {TicketStatus}", ticket.Id, ticket.TicketStatus);
 
-        ticket = await _ticketRepository.GetTicketByIdAsync(id);
-        return ticket is null ? null : MapAdminTicket(ticket);
+        return MapAdminTicket(ticket);
     }
 
     private static AdminTicketResponseDto MapAdminTicket(Ticket ticket)

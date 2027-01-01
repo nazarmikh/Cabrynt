@@ -53,20 +53,14 @@ public static class TicketEndpoints
             int id,
             ITicketService ticketService) =>
         {
-            try
+            var result = await ticketService.GetTicketByIdAsync(principal, id);
+            return result.Status switch
             {
-                var response = await ticketService.GetTicketByIdAsync(principal, id);
-                if (response is null)
-                {
-                    return Results.NotFound();
-                }
-
-                return Results.Ok(response);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return Results.Forbid();
-            }
+                TicketReadStatus.Success => Results.Ok(result.Ticket),
+                TicketReadStatus.NotFound => Results.NotFound(),
+                TicketReadStatus.Forbidden => Results.Forbid(),
+                _ => Results.Unauthorized()
+            };
         }).RequireAuthorization("Passenger");
 
         builder.MapGet("/api/private/tickets", async (

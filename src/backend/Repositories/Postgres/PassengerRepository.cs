@@ -8,7 +8,6 @@ public interface IPassengerRepository
     public Task AddUserAsync(User user);
     public Task<PassengerProfile?> GetPassengerByIdAsync(int userId);
     public Task AddPassengerAsync(PassengerProfile passenger);
-    public Task UpdatePassengerLoyaltyPointsByIdAsync(int userId, int newLoyaltyPoints);
 }
 
 public class PassengerRepository : IPassengerRepository
@@ -26,7 +25,8 @@ public class PassengerRepository : IPassengerRepository
 
     public async Task<User?> GetUserByEmailAsync(string email)
     {
-        return await _appDbContext.Users.FirstOrDefaultAsync(e => e.Email == email);
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return await _appDbContext.Users.FirstOrDefaultAsync(e => e.Email.ToLower() == normalizedEmail);
     }
 
     public async Task<User?> GetUserByIdAsync(int userId)
@@ -47,16 +47,6 @@ public class PassengerRepository : IPassengerRepository
     public async Task AddPassengerAsync(PassengerProfile passenger)
     {
         await _appDbContext.PassengerProfiles.AddAsync(passenger);
-    }
-
-    public async Task UpdatePassengerLoyaltyPointsByIdAsync(int userId, int newLoyaltyPoints)
-    {
-        PassengerProfile? passenger = await _appDbContext.PassengerProfiles.FirstOrDefaultAsync(x => x.UserId == userId);
-        if (passenger != null)
-        {
-            passenger.Points = newLoyaltyPoints;
-        }
-
     }
 
 }

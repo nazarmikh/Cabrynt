@@ -15,11 +15,15 @@ LABEL org.opencontainers.image.source="https://github.com/nazarmikh/Cabrynt"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/App_Data/models /app/App_Data/data-protection-keys
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
 COPY --from=build /app/publish ./
+RUN chown -R $APP_UID:$APP_UID /app
+
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "Cabrynt.Backend.dll"]

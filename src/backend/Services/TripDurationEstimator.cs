@@ -53,14 +53,14 @@ public sealed class TripDurationEstimator : ITripDurationEstimator
             return new TripDurationEstimate(routeEstimate.DurationMinutes, TripDurationEstimateSource.Osrm);
         }
 
-        var weather = await _weatherProvider.GetCurrentAsync(cancellationToken);
-        if (weather is null)
-        {
-            return new TripDurationEstimate(routeEstimate.DurationMinutes, TripDurationEstimateSource.Osrm);
-        }
-
         try
         {
+            var weather = await _weatherProvider.GetCurrentAsync(cancellationToken);
+            if (weather is null)
+            {
+                return new TripDurationEstimate(routeEstimate.DurationMinutes, TripDurationEstimateSource.Osrm);
+            }
+
             var portoTime = PortoTime.Convert(quoteRequestedAt);
             var features = _featureBuilder.Build(new TripDurationFeatureContext(
                 route,

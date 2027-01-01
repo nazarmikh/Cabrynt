@@ -47,6 +47,37 @@ public class QuoteContextProvidersTest
         Assert.Equal(0, handler.RequestCount);
     }
 
+    [Fact]
+    public async Task GetCurrentAsync_ReturnsNull_WhenJsonIsMalformed()
+    {
+        var handler = new StubHttpMessageHandler(_ => JsonResponse("{ not valid json"));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var provider = CreateWeatherProvider(handler, cache, enabled: true);
+
+        var result = await provider.GetCurrentAsync();
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetCurrentAsync_ReturnsNull_WhenWeatherFieldsAreMissing()
+    {
+        var handler = new StubHttpMessageHandler(_ => JsonResponse(
+            """
+            {
+              "current": {
+                "temperature_2m": 17.4
+              }
+            }
+            """));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var provider = CreateWeatherProvider(handler, cache, enabled: true);
+
+        var result = await provider.GetCurrentAsync();
+
+        Assert.Null(result);
+    }
+
     [Theory]
     [InlineData(2014, 4, 18, true)]
     [InlineData(2014, 4, 20, true)]

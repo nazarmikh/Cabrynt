@@ -66,6 +66,80 @@ public class TripDurationModelArtifactLoaderTest : IDisposable
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task GetVerifiedModelPathAsync_RejectsArtifactWhenPinnedSha256Differs()
+    {
+        var modelBytes = await ReadTestModelAsync();
+        var loader = CreateLoader(
+            modelBytes,
+            CreateMetadata(modelBytes),
+            expectedSha256: "0000000000000000000000000000000000000000000000000000000000000000");
+
+        var result = await loader.GetVerifiedModelPathAsync(CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetVerifiedModelPathAsync_FallsBackToCacheWhenDownloadTimesOut()
+    {
+        var modelBytes = await ReadTestModelAsync();
+        var metadata = CreateMetadata(modelBytes);
+        var firstLoader = CreateLoader(modelBytes, metadata);
+        await firstLoader.GetVerifiedModelPathAsync(CancellationToken.None);
+
+        var timeoutClient = new HttpClient(new ThrowingHttpMessageHandler(
+            new TaskCanceledException("Download timed out.")));
+        var options = Options.Create(new TripDurationModelOptions
+        {
+            ModelArtifactUrl = "https://release.test/trip-duration-residual.onnx",
+            MetadataUrl = "https://release.test/trip-duration-residual.metadata.json",
+            ExpectedVersion = "1.0.0",
+            CacheDirectory = _cacheDirectory
+        });
+        var loader = new TripDurationModelArtifactLoader(
+            timeoutClient,
+            options,
+            NullLogger<TripDurationModelArtifactLoader>.Instance);
+
+        var result = await loader.GetVerifiedModelPathAsync(CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.True(File.Exists(result));
+    }
+
+    [Fact]
+    public async Task InitializationService_SetsUnavailableInsteadOfCrashingOnDownloadTimeout()
+    {
+        var timeoutClient = new HttpClient(new ThrowingHttpMessageHandler(
+            new TaskCanceledException("Download timed out.")));
+        var options = Options.Create(new TripDurationModelOptions
+        {
+            Enabled = true,
+            ModelArtifactUrl = "https://release.test/trip-duration-residual.onnx",
+            MetadataUrl = "https://release.test/trip-duration-residual.metadata.json",
+            ExpectedVersion = "1.0.0",
+            CacheDirectory = _cacheDirectory
+        });
+        var loader = new TripDurationModelArtifactLoader(
+            timeoutClient,
+            options,
+            NullLogger<TripDurationModelArtifactLoader>.Instance);
+        using var predictorProvider = new TripDurationPredictorProvider(NullLoggerFactory.Instance);
+        var statusProvider = new TripDurationModelStatusProvider(options);
+        var service = new TripDurationModelInitializationService(
+            loader,
+            predictorProvider,
+            statusProvider,
+            options,
+            NullLogger<TripDurationModelInitializationService>.Instance);
+
+        await service.StartAsync(CancellationToken.None);
+
+        Assert.Equal("Unavailable", statusProvider.GetStatus().State);
+        Assert.False(predictorProvider.IsAvailable);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_cacheDirectory))
@@ -77,7 +151,8 @@ public class TripDurationModelArtifactLoaderTest : IDisposable
     private TripDurationModelArtifactLoader CreateLoader(
         byte[] modelBytes,
         string metadata,
-        HttpStatusCode statusCode = HttpStatusCode.OK)
+        HttpStatusCode statusCode = HttpStatusCode.OK,
+        string expectedSha256 = "")
     {
         var handler = new StubHttpMessageHandler(request =>
         {
@@ -96,6 +171,7 @@ public class TripDurationModelArtifactLoaderTest : IDisposable
             ModelArtifactUrl = "https://release.test/trip-duration-residual.onnx",
             MetadataUrl = "https://release.test/trip-duration-residual.metadata.json",
             ExpectedVersion = "1.0.0",
+            ExpectedSha256 = expectedSha256,
             CacheDirectory = _cacheDirectory
         });
 
@@ -135,5 +211,12 @@ public class TripDurationModelArtifactLoaderTest : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken) => Task.FromResult(handler(request));
+    }
+
+    private sealed class ThrowingHttpMessageHandler(Exception exception) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => Task.FromException<HttpResponseMessage>(exception);
     }
 }

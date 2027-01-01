@@ -15,6 +15,10 @@ public interface IAuthService
 
 public class AuthService : IAuthService
 {
+    private static readonly User DummyUser = new() { Email = "dummy@cabrynt.invalid", PasswordHash = string.Empty };
+    private static readonly string DummyPasswordHash =
+        new PasswordHasher<User>().HashPassword(DummyUser, Guid.NewGuid().ToString("N"));
+
     private readonly IPassengerRepository _passengerRepository;
     private readonly IPasswordHasher<User> _hasher;
     private readonly ILogger<AuthService> _logger;
@@ -28,16 +32,17 @@ public class AuthService : IAuthService
 
     public async Task<PassengerProfile> RegisterPassengerAsync(RegisterRequestDto registerRequestDto)
     {
-        var existingUser = await _passengerRepository.GetUserByEmailAsync(registerRequestDto.Email);
+        var normalizedEmail = NormalizeEmail(registerRequestDto.Email);
+        var existingUser = await _passengerRepository.GetUserByEmailAsync(normalizedEmail);
         if (existingUser != null)
         {
-            _logger.LogWarning("Passenger registration rejected because email {Email} already exists", registerRequestDto.Email);
+            _logger.LogWarning("Passenger registration rejected because the email is already registered");
             throw new InvalidOperationException("Email is already registered");
         }
 
         var user = new User
         {
-            Email = registerRequestDto.Email,
+            Email = normalizedEmail,
             Role = Enums.Role.Passenger,
             LastLogin = DateTime.UtcNow,
             AccountCreated = DateTime.UtcNow,
@@ -62,7 +67,7 @@ public class AuthService : IAuthService
         await _passengerRepository.AddPassengerAsync(passengerProfile);
         await _passengerRepository.SaveChangesAsync();
 
-        _logger.LogInformation("Passenger {PassengerUserId} registered with email {Email}", user.Id, user.Email);
+        _logger.LogInformation("Passenger {PassengerUserId} registered successfully", user.Id);
 
         return passengerProfile;
 
@@ -70,22 +75,29 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto loginRequestDto)
     {
-        User? user = await _passengerRepository.GetUserByEmailAsync(loginRequestDto.Email);
+        var normalizedEmail = NormalizeEmail(loginRequestDto.Email);
+        User? user = await _passengerRepository.GetUserByEmailAsync(normalizedEmail);
         if (user == null)
         {
-            _logger.LogWarning("Login failed because email {Email} was not found", loginRequestDto.Email);
+            _hasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, loginRequestDto.Password);
+            _logger.LogWarning("Login failed because account was not found");
             return null;
         }
 
         var checkHash = _hasher.VerifyHashedPassword(user, user.PasswordHash, loginRequestDto.Password);
         if (checkHash == PasswordVerificationResult.Failed)
         {
-            _logger.LogWarning("Login failed for user {UserId} with email {Email} because password verification failed", user.Id, user.Email);
+            _logger.LogWarning("Login failed for user {UserId} because password verification failed", user.Id);
             return null;
         }
 
         if (checkHash == PasswordVerificationResult.Success || checkHash == PasswordVerificationResult.SuccessRehashNeeded)
         {
+            if (checkHash == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                user.PasswordHash = HashPassword(loginRequestDto.Password, user);
+            }
+
             user.LastLogin = DateTime.UtcNow;
             await _passengerRepository.SaveChangesAsync();
             _logger.LogInformation("User {UserId} with role {Role} logged in successfully", user.Id, user.Role);
@@ -95,6 +107,8 @@ public class AuthService : IAuthService
 
         return null;
     }
+
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
     public async Task<MeResponseDto?> GetMeAsync(ClaimsPrincipal claimsPrincipal)
     {

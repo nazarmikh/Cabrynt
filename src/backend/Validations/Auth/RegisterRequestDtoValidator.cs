@@ -13,11 +13,15 @@ public class RegisterRequestDtoValidator : AbstractValidator<RegisterRequestDto>
         RuleFor(x => x.Password)
             .NotEmpty()
             .MinimumLength(8)
-            .MaximumLength(128);
+            .MaximumLength(128)
+            .Matches(@"[a-zA-Z]")
+            .WithMessage("Password must contain at least one letter.")
+            .Matches(@"\d")
+            .WithMessage("Password must contain at least one number.");
 
         RuleFor(x => x.Name)
             .NotEmpty()
-            .MaximumLength(100);
+            .MaximumLength(254);
 
         RuleFor(x => x.HomeAddress)
             .NotEmpty()

@@ -2,13 +2,13 @@
 
 Cabrynt is an ML-assisted Porto trip-duration prediction and ride quotation application built with ASP.NET Core. It combines OSRM road routing with an ONNX residual model that adjusts route-duration estimates using quote-time context.
 
-It covers historical trip preparation, model evaluation, ONNX inference in .NET, persisted quote snapshots, and a deployed application.
+It covers historical trip preparation, model evaluation, ONNX inference in .NET, persisted quote snapshots, and reference cloud deployment infrastructure.
 
-## Live Deployment
+## Deployment Status
 
-The public application is available at [cabrynt.vercel.app](https://cabrynt.vercel.app).
+The public cloud deployment previously hosted at `cabrynt.vercel.app` is currently **stopped / spun down**.
 
-The frontend runs on Vercel. The ASP.NET Core API runs on Azure Container Apps with PostgreSQL, private OSRM routing, and Azure storage for operational data. GitHub Actions publishes immutable container images and deploys them to Azure through OpenID Connect.
+The repository retains the full production architecture as a reference: the frontend targets Vercel, the ASP.NET Core API targets Azure Container Apps with PostgreSQL, private OSRM routing, and Azure storage for operational data, and GitHub Actions publishes immutable container images and deploys them to Azure through OpenID Connect. See [Run Locally](#run-locally) to start the app locally or [Azure infrastructure](infra/README.md) to redeploy it on demand.
 
 ![Cabrynt model demo showing an OSRM route baseline and ML-corrected trip-duration prediction](src/frontend/public/cabrynt-model-demo.png)
 
@@ -76,7 +76,7 @@ Generated data, route caches, and production model binaries are intentionally ex
 
 ### Enable Model Inference
 
-The local `.env.example` enables model inference and quote-time weather. After local OSRM is running, the backend downloads the release model once during startup. It verifies the model SHA-256 and the complete 23-feature contract from the companion metadata file before loading ONNX Runtime. A verified model is retained in the configured local cache; if a later release request fails, the cache is used. If neither source is valid, normal quotes continue with OSRM or the straight-line fallback.
+The local `.env.example` enables model inference and quote-time weather, while leaving `Routing__OsrmBaseUrl` empty so default local startup keeps the straight-line fallback without requiring routing data. Once local OSRM is running, the backend downloads the release model once during startup. It verifies the model SHA-256 and the complete 23-feature contract from the companion metadata file before loading ONNX Runtime. A verified model is retained in the configured local cache; if a later release request fails, the cache is used. If neither source is valid, normal quotes continue with OSRM or the straight-line fallback.
 
 To start the complete local quote path, set `Routing__OsrmBaseUrl=http://osrm:5000` in `.env`, then run:
 
@@ -100,12 +100,13 @@ Administrators can open `/admin` to inspect whether the configured trip-duration
 src/
   backend/                  ASP.NET Core application
   frontend/                 Next.js application
+  osrm/                     OSRM routing container image and entrypoint
 tests/
   backend.UnitTests/        Backend unit tests
   backend.IntegrationTests/ Backend integration tests
 ml/
-  trip-duration/           Reproducible Porto trip-duration experiment
-scripts/                    Local utility scripts
+  trip-duration/            Reproducible Porto trip-duration experiment
+infra/                      Azure Bicep production infrastructure
 docs/                       Engineering notes
 compose.yaml                Local multi-container environment
 ```
@@ -148,7 +149,7 @@ Docker Compose defaults to the `Development` environment because the local front
 
 ## Production Deployment
 
-The frontend is hosted on Vercel and the backend runs on Azure Container Apps alongside private OSRM routing and PostgreSQL. GitHub Actions publishes immutable GHCR images and deploys through Azure OpenID Connect. Production uses persistent storage for database data, protected cookie-authentication keys, the ONNX model cache, and the prepared OSRM graph.
+The cloud deployment is currently stopped. When deployed, the frontend is hosted on Vercel and the backend runs on Azure Container Apps alongside private OSRM routing and PostgreSQL. GitHub Actions publishes immutable GHCR images and deploys through Azure OpenID Connect. Production uses persistent storage for database data, protected cookie-authentication keys, the ONNX model cache, and the prepared OSRM graph.
 
 Deployment configuration, release steps, and operational checks are documented in [Production configuration](docs/production-configuration.md) and [Azure infrastructure](infra/README.md).
 
@@ -202,6 +203,6 @@ The ML environment and data preparation instructions are documented in the [ML R
 
 ## Notes
 
-- Routing and trip-duration ML are optional runtime features. With default local configuration, the quote endpoint keeps the straight-line fallback so development and tests do not require OSRM, weather, or a model file.
+- Routing and trip-duration ML are optional runtime features. Although `.env.example` enables the model and weather flags, `Routing__OsrmBaseUrl` defaults to empty so the quote endpoint keeps the straight-line fallback until the optional Docker Compose `routing` profile is started.
 - The ML model is scoped to Porto and must not be presented as a general ETA model for arbitrary cities.
 - [Engineering notes](docs/project-notes.md) record dependency and quality decisions that are not central to the project overview.

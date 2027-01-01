@@ -89,6 +89,7 @@ export default function BookRidePage() {
       return
     }
 
+    const controller = new AbortController()
     const timeout = setTimeout(async () => {
       try {
         setIsLoadingQuote(true)
@@ -107,18 +108,29 @@ export default function BookRidePage() {
           {
             method: "POST",
             body: JSON.stringify(payload),
+            signal: controller.signal,
           }
         )
-        setQuote(response)
+        if (!controller.signal.aborted) {
+          setQuote(response)
+        }
       } catch (err) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+          return
+        }
         setQuote(null)
         setQuoteError(err instanceof Error ? err.message : "Failed to calculate ride quote.")
       } finally {
-        setIsLoadingQuote(false)
+        if (!controller.signal.aborted) {
+          setIsLoadingQuote(false)
+        }
       }
     }, 350)
 
-    return () => clearTimeout(timeout)
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
   }, [
     pickupCoordinates,
     destinationCoordinates,

@@ -10,14 +10,33 @@ import { useCurrentUser } from "@/hooks/use-current-user"
 import { apiRequest } from "@/lib/api"
 import type { RideResponse, TicketsResponse } from "@/lib/backend-types"
 import { formatCurrency } from "@/lib/format"
-import { Car, History, ArrowRight, Clock, Ticket } from "lucide-react"
+import { Car, History, ArrowRight, Clock, Ticket, Loader2 } from "lucide-react"
 
 export default function PassengerDashboard() {
   const { user } = useCurrentUser()
   const [rides, setRides] = useState<RideResponse[]>([])
   const [ticketCount, setTicketCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  const [isCanceling, setIsCanceling] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const handleCancelRide = async (rideId: number) => {
+    try {
+      setIsCanceling(true)
+      setCancelError(null)
+      await apiRequest(`/api/public/rides/${rideId}`, { method: "DELETE" })
+      setRides((current) =>
+        current.map((ride) =>
+          ride.rideId === rideId ? { ...ride, rideStatus: "Canceled" } : ride
+        )
+      )
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : "Failed to cancel ride request.")
+    } finally {
+      setIsCanceling(false)
+    }
+  }
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -87,8 +106,26 @@ export default function PassengerDashboard() {
                   <span className="font-medium text-foreground">{formatCurrency(activeRide.estimatedPrice)}</span>
                 </div>
               </div>
-              <StatusBadge status={activeRide.rideStatus} />
+              <div className="flex flex-wrap items-center gap-3">
+                <StatusBadge status={activeRide.rideStatus} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isCanceling}
+                  onClick={() => void handleCancelRide(activeRide.rideId)}
+                >
+                  {isCanceling ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Canceling...
+                    </>
+                  ) : (
+                    "Cancel request"
+                  )}
+                </Button>
+              </div>
             </div>
+            {cancelError && <p className="mt-3 text-sm text-destructive">{cancelError}</p>}
           </CardContent>
         </Card>
       )}

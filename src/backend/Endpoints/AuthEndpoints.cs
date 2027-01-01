@@ -14,8 +14,10 @@ public static class AuthEndpoints
         app.MapPost("/api/public/auth/register", async (
         RegisterRequestDto request,
         IValidator<RegisterRequestDto> validator,
-        IAuthService authService) =>
+        IAuthService authService,
+        ILoggerFactory loggerFactory) =>
         {
+            var logger = loggerFactory.CreateLogger("Project.Endpoints.AuthEndpoints");
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
@@ -40,33 +42,35 @@ public static class AuthEndpoints
                     passenger.PreferredPaymentMethod
                 };
 
-                return Results.Created($"/api/public/passengers/{passenger.User.Id}", response);
+                return Results.Created("/api/public/auth/me", response);
             }
             catch (InvalidOperationException ex) // e.g. duplicate email
             {
                 return Results.Conflict(new { message = ex.Message });
             }
-            catch (DbUpdateException ex)
+            catch (DbUpdateException)
             {
-                return Results.UnprocessableEntity(new { message = ex.Message });
+                return Results.UnprocessableEntity(new { message = "Registration could not be completed." });
             }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(new { message = ex.Message });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                logger.LogError(ex, "Passenger registration failed unexpectedly.");
                 return Results.Problem("Registration failed.");
             }
 
 
-        });
+        }).RequireRateLimiting("auth-register");
 
         app.MapPost("/api/public/auth/login", async (
             LoginRequestDto request,
             IValidator<LoginRequestDto> validator,
             IAuthService authService,
-            HttpContext httpContext) =>
+            HttpContext httpContext,
+            AuthAttemptLimiter attemptLimiter) =>
         {
             var validation = await validator.ValidateAsync(request);
             if (!validation.IsValid)
@@ -76,6 +80,9 @@ public static class AuthEndpoints
                         .GroupBy(e => e.PropertyName)
                         .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
             }
+
+            if (!attemptLimiter.TryAcquire(request.Email))
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
             LoginResponseDto? loginResult = await authService.LoginAsync(request);
             if (loginResult is null)
@@ -102,7 +109,7 @@ public static class AuthEndpoints
 
 
             return Results.Ok(loginResult);
-        });
+        }).RequireRateLimiting("auth-login");
 
         app.MapPost("/api/public/auth/logout", async (HttpContext httpContext) =>
         {
@@ -114,16 +121,19 @@ public static class AuthEndpoints
         app.MapGet("/api/public/auth/me", async
         (
             ClaimsPrincipal token,
-            IAuthService service) =>
+            IAuthService service,
+            ILoggerFactory loggerFactory) =>
         {
             try
             {
                 MeResponseDto? response = await service.GetMeAsync(token);
                 return response is null ? Results.Unauthorized() : Results.Ok(response);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                return Results.Problem($"Error during getting data occurred");
+                loggerFactory.CreateLogger("Project.Endpoints.AuthEndpoints")
+                    .LogError(ex, "Failed to load authenticated user profile.");
+                return Results.Problem("Error during getting data occurred");
             }
         }).RequireAuthorization();
 
@@ -131,7 +141,8 @@ public static class AuthEndpoints
             ClaimsPrincipal token,
             UpdateMeRequestDto request,
             IValidator<UpdateMeRequestDto> validator,
-            IAuthService service) =>
+            IAuthService service,
+            ILoggerFactory loggerFactory) =>
         {
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
@@ -150,8 +161,10 @@ public static class AuthEndpoints
                 var response = await service.UpdateMeAsync(token, request);
                 return response is null ? Results.Unauthorized() : Results.Ok(response);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.AuthEndpoints")
+                    .LogError(ex, "Failed to update authenticated user profile.");
                 return Results.Problem("Profile update failed.");
             }
         }).RequireAuthorization("Passenger");

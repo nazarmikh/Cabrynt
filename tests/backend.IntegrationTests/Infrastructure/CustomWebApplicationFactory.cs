@@ -41,6 +41,10 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             {
                 ["ConnectionStrings:Postgres"] = _postgresConnectionString,
                 ["ConnectionStrings__Postgres"] = _postgresConnectionString,
+                ["AuthRateLimits:GlobalRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:LoginRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:RegistrationRequestsPerMinute"] = "10000",
+                ["AuthRateLimits:LoginAttemptsPerAccount"] = "10000",
                 ["Admin:Email"] = IntegrationTestData.AdminEmail,
                 ["Admin__Email"] = IntegrationTestData.AdminEmail,
                 ["Admin:Password"] = IntegrationTestData.AdminPassword,
@@ -70,10 +74,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateClientWithoutCookies()
     {
-        return CreateClient(new WebApplicationFactoryClientOptions
-        {
-            HandleCookies = false
-        });
+        return CreateDefaultClient(new Uri("http://localhost"), new CsrfTestHandler());
     }
 
     protected override void Dispose(bool disposing)
@@ -89,10 +90,6 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     private void ConfigureTestEnvironment()
     {
-        SetEnvironmentVariable("JwtToken", "integration-test-secret-key-with-enough-length");
-        SetEnvironmentVariable("Jwt__Issuer", "Cabrynt");
-        SetEnvironmentVariable("Jwt__Audience", "CabryntClient");
-        SetEnvironmentVariable("Jwt__ExpiryMinutes", "60");
         SetEnvironmentVariable("Admin__Email", IntegrationTestData.AdminEmail);
         SetEnvironmentVariable("Admin__Password", IntegrationTestData.AdminPassword);
     }

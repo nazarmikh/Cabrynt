@@ -45,6 +45,7 @@ export default function TicketsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [newTicket, setNewTicket] = useState({
     subject: "",
@@ -78,7 +79,7 @@ export default function TicketsPage() {
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsCreating(true)
-    setError(null)
+    setCreateError(null)
 
     try {
       const created = await apiRequest<TicketResponse>(
@@ -100,7 +101,7 @@ export default function TicketsPage() {
       setDialogOpen(false)
       setNewTicket({ subject: "", description: "", ticketPriority: "Medium" })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create ticket.")
+      setCreateError(err instanceof Error ? err.message : "Failed to create ticket.")
     } finally {
       setIsCreating(false)
     }
@@ -178,7 +179,13 @@ export default function TicketsPage() {
           <h1 className="text-2xl font-bold text-foreground">Support Tickets</h1>
           <p className="text-muted-foreground">Create and track your support requests.</p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open)
+            setCreateError(null)
+          }}
+        >
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" />
@@ -233,6 +240,7 @@ export default function TicketsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {createError && <p className="text-sm text-destructive">{createError}</p>}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                   Cancel

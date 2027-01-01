@@ -158,7 +158,8 @@ public sealed class OsrmRouteEstimator : IRouteEstimator
             Math.Sin(latitudeDifference / 2d) * Math.Sin(latitudeDifference / 2d) +
             Math.Cos(departureLatitude) * Math.Cos(destinationLatitude) *
             Math.Sin(longitudeDifference / 2d) * Math.Sin(longitudeDifference / 2d);
-        var distanceKm = 2d * earthRadiusKm * Math.Atan2(Math.Sqrt(haversine), Math.Sqrt(1d - haversine));
+        var clampedHaversine = double.Clamp(haversine, 0d, 1d);
+        var distanceKm = 2d * earthRadiusKm * Math.Atan2(Math.Sqrt(clampedHaversine), Math.Sqrt(1d - clampedHaversine));
         var roundedDistanceKm = Math.Round((decimal)distanceKm, 2);
         var durationMinutes = Math.Round(
             roundedDistanceKm / FallbackAverageSpeedKmPerHour * 60m,

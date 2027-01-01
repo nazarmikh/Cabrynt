@@ -1,5 +1,4 @@
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Identity;
 using Project.Services;
 using Project.Endpoints;
@@ -15,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 ProductionConfigurationValidator.Validate(builder.Configuration, builder.Environment);
 
 builder.Services.AddCabryntDataProtection(builder.Configuration);
+builder.Services.AddCabryntCsrf(builder.Environment);
 builder.Services.AddCabryntForwardedHeaders(builder.Configuration);
 
 // Hasher
@@ -98,7 +98,6 @@ builder.Services
 
 // Validation
 
-builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 
 builder.Services.AddCors(options =>
@@ -119,9 +118,40 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<AuthRateLimitOptions>()
+    .Bind(builder.Configuration.GetSection("AuthRateLimits"))
+    .Validate(o => o.LoginAttemptsPerAccount > 0 && o.AccountWindowMinutes > 0
+        && o.MaxTrackedAccounts > 0 && o.LoginRequestsPerMinute > 0
+        && o.RegistrationRequestsPerMinute > 0 && o.GlobalRequestsPerMinute > 0,
+        "Authentication rate limits must be positive.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<AuthAttemptLimiter>();
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var authLimits = builder.Configuration.GetSection("AuthRateLimits").Get<AuthRateLimitOptions>() ?? new();
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/api/public/auth")
+            ? RateLimitPartition.GetFixedWindowLimiter("auth", _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authLimits.GlobalRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            })
+            : RateLimitPartition.GetNoLimiter("other"));
+    foreach (var policy in new[] { "auth-login", "auth-register" })
+    {
+        options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = policy == "auth-login" ? authLimits.LoginRequestsPerMinute : authLimits.RegistrationRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    }
     options.AddPolicy("model-demo", httpContext =>
     {
         var clientAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -187,8 +217,11 @@ builder.Services
 
 
 
-builder.Services.AddAuthorization(o => o.AddPolicy("Admin", p => p.RequireRole("Admin")));
-builder.Services.AddAuthorization(o => o.AddPolicy("Passenger", p => p.RequireRole("Passenger")));
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy("Admin", p => p.RequireRole("Admin"));
+    o.AddPolicy("Passenger", p => p.RequireRole("Passenger"));
+});
 
 var app = builder.Build();
 
@@ -197,8 +230,24 @@ if (HostingConfiguration.UsesForwardedHeaders(app.Configuration))
     app.UseForwardedHeaders();
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+    context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+    await next(context);
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 if (HostingConfiguration.ShouldApplyMigrations(app.Configuration, app.Environment))
 {
@@ -248,6 +297,7 @@ app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseCabryntCsrf();
 
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {

@@ -11,6 +11,7 @@ public static class ModelInsightsEndpoints
             RideRequestDto request,
             IValidator<RideRequestDto> validator,
             IQuoteService quoteService,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
             var validationResult = await validator.ValidateAsync(request, cancellationToken);
@@ -48,8 +49,10 @@ public static class ModelInsightsEndpoints
             {
                 return Results.BadRequest(new { message = exception.Message });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                loggerFactory.CreateLogger("Project.Endpoints.ModelInsightsEndpoints")
+                    .LogError(ex, "Failed to calculate the model demonstration estimate.");
                 return Results.Problem("Failed to calculate the model demonstration estimate.");
             }
         })

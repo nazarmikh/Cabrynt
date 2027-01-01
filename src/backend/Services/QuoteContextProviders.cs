@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -86,6 +87,11 @@ public sealed class OpenMeteoWeatherProvider : IQuoteWeatherProvider
             _logger.LogWarning(exception, "Current weather request failed; ML trip duration prediction is unavailable.");
             return null;
         }
+        catch (JsonException exception)
+        {
+            _logger.LogWarning(exception, "Current weather JSON could not be parsed; ML trip duration prediction is unavailable.");
+            return null;
+        }
         catch (InvalidOperationException exception)
         {
             _logger.LogWarning(exception, "Current weather response was invalid; ML trip duration prediction is unavailable.");
@@ -111,16 +117,16 @@ public sealed class OpenMeteoWeatherProvider : IQuoteWeatherProvider
             current.WindSpeed10m
         };
 
-        if (values.Any(value => !double.IsFinite(value)))
+        if (values.Any(value => value is null || !double.IsFinite(value.Value)))
         {
-            throw new InvalidOperationException("Weather response contains non-finite values.");
+            throw new InvalidOperationException("Weather response is missing fields or contains non-finite values.");
         }
 
         return new WeatherSnapshot(
-            current.Temperature2m,
-            current.Precipitation,
-            current.CloudCover,
-            current.WindSpeed10m);
+            current.Temperature2m!.Value,
+            current.Precipitation!.Value,
+            current.CloudCover!.Value,
+            current.WindSpeed10m!.Value);
     }
 
     private sealed class OpenMeteoResponse
@@ -131,16 +137,16 @@ public sealed class OpenMeteoWeatherProvider : IQuoteWeatherProvider
     private sealed class CurrentWeather
     {
         [JsonPropertyName("temperature_2m")]
-        public double Temperature2m { get; init; }
+        public double? Temperature2m { get; init; }
 
         [JsonPropertyName("precipitation")]
-        public double Precipitation { get; init; }
+        public double? Precipitation { get; init; }
 
         [JsonPropertyName("cloud_cover")]
-        public double CloudCover { get; init; }
+        public double? CloudCover { get; init; }
 
         [JsonPropertyName("wind_speed_10m")]
-        public double WindSpeed10m { get; init; }
+        public double? WindSpeed10m { get; init; }
     }
 }
 

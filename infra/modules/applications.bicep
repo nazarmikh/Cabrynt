@@ -105,7 +105,7 @@ resource osrmDataStorage 'Microsoft.App/managedEnvironments/storages@2024-08-02-
       accountName: storageAccount.name
       accountKey: storageAccount.listKeys().keys[0].value
       shareName: 'osrm-data'
-      accessMode: 'ReadWrite'
+      accessMode: 'ReadOnly'
     }
   }
 }
@@ -126,12 +126,6 @@ resource modelCacheStorage 'Microsoft.App/managedEnvironments/storages@2024-08-0
 resource osrmContainerApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: osrmName
   location: location
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${workloadIdentity.id}': {}
-    }
-  }
   properties: {
     managedEnvironmentId: containerAppsEnvironmentId
     configuration: {
@@ -155,6 +149,24 @@ resource osrmContainerApp 'Microsoft.App/containerApps@2024-03-01' = {
             {
               volumeName: 'osrm-data'
               mountPath: '/data'
+            }
+          ]
+          probes: [
+            {
+              type: 'Liveness'
+              tcpSocket: {
+                port: 5000
+              }
+              initialDelaySeconds: 15
+              periodSeconds: 30
+            }
+            {
+              type: 'Readiness'
+              tcpSocket: {
+                port: 5000
+              }
+              initialDelaySeconds: 10
+              periodSeconds: 15
             }
           ]
         }
@@ -304,6 +316,26 @@ resource backendContainerApp 'Microsoft.App/containerApps@2024-03-01' = {
             {
               volumeName: 'model-cache'
               mountPath: '/app/App_Data/models'
+            }
+          ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/health/live'
+                port: 8080
+              }
+              initialDelaySeconds: 15
+              periodSeconds: 30
+            }
+            {
+              type: 'Readiness'
+              httpGet: {
+                path: '/health/ready'
+                port: 8080
+              }
+              initialDelaySeconds: 10
+              periodSeconds: 15
             }
           ]
         }
