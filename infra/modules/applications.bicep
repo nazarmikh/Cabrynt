@@ -300,6 +300,10 @@ resource backendContainerApp 'Microsoft.App/containerApps@2024-03-01' = {
               value: '1.0.0'
             }
             {
+              name: 'TripDurationModel__ExpectedSha256'
+              value: 'f2dc34ed3368a0b32785d5c16613d5c01ce2a3578f58e27ae68c3edf125c79f8'
+            }
+            {
               name: 'TripDurationModel__CacheDirectory'
               value: '/app/App_Data/models'
             }

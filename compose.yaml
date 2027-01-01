@@ -23,6 +23,7 @@ services:
       TripDurationModel__ModelArtifactUrl: ${TripDurationModel__ModelArtifactUrl:-}
       TripDurationModel__MetadataUrl: ${TripDurationModel__MetadataUrl:-}
       TripDurationModel__ExpectedVersion: ${TripDurationModel__ExpectedVersion:-1.0.0}
+      TripDurationModel__ExpectedSha256: ${TripDurationModel__ExpectedSha256:-}
       TripDurationModel__CacheDirectory: ${TripDurationModel__CacheDirectory:-/app/App_Data/models}
       TripDurationModel__DownloadTimeoutSeconds: ${TripDurationModel__DownloadTimeoutSeconds:-15}
       Weather__Enabled: ${Weather__Enabled:-false}
