@@ -8,7 +8,7 @@ RUN dotnet restore ./src/backend/Cabrynt.Backend.csproj
 COPY src/backend ./src/backend
 RUN dotnet publish ./src/backend/Cabrynt.Backend.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 
 LABEL org.opencontainers.image.source="https://github.com/nazarmikh/Cabrynt"
