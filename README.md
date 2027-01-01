@@ -206,3 +206,4 @@ The ML environment and data preparation instructions are documented in the [ML R
 - Routing and trip-duration ML are optional runtime features. Although `.env.example` enables the model and weather flags, `Routing__OsrmBaseUrl` defaults to empty so the quote endpoint keeps the straight-line fallback until the optional Docker Compose `routing` profile is started.
 - The ML model is scoped to Porto and must not be presented as a general ETA model for arbitrary cities.
 - [Engineering notes](docs/project-notes.md) record dependency and quality decisions that are not central to the project overview.
+- [Security hardening notes](docs/security-hardening.md) summarize implemented request, auth, CI/CD, and container protections plus pre-redeployment items.

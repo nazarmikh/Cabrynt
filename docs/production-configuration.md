@@ -37,6 +37,7 @@ Leave `TripDurationModel__Enabled=false` when the routing service or model asset
 | `TripDurationModel__ModelArtifactUrl` | HTTPS URL for the ONNX model release asset. |
 | `TripDurationModel__MetadataUrl` | HTTPS URL for the matching model metadata release asset. |
 | `TripDurationModel__ExpectedVersion` | Version declared by the metadata asset, currently `1.0.0`. |
+| `TripDurationModel__ExpectedSha256` | Optional (recommended) pinned SHA-256 hex digest of the ONNX model asset. |
 | `Weather__Enabled` | `true` to supply the weather features expected by the model. |
 
 The backend downloads versioned model assets into `TripDurationModel__CacheDirectory`. That directory must be persistent if startup should avoid downloading the assets after every container recreation.

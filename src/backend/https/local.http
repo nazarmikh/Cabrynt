@@ -1,4 +1,12 @@
 @host = http://localhost:5113
+@csrfToken =
+
+# Cookie auth + CSRF note:
+# 1. Run "Get CSRF token" before any POST/PATCH/DELETE request and copy the
+#    returned token into @csrfToken (your REST client must also retain the
+#    Cabrynt.Csrf cookie from that response).
+# 2. Re-fetch a CSRF token after login or logout because tokens are bound to
+#    the authenticated identity.
 
 ###
 # Liveness health check
@@ -11,16 +19,22 @@ GET {{host}}/health/ready
 Accept: application/json
 
 ###
+# Get CSRF token
+GET {{host}}/api/public/auth/csrf
+Accept: application/json
+
+###
 # Register passenger
 POST {{host}}/api/public/auth/register
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
   "email": "local-passenger@example.com",
   "password": "StrongPass123!",
   "name": "Local Test Passenger",
-  "homeAddress": "Main Street 1, Bruges",
+  "homeAddress": "Rua de Santa Catarina 1, Porto",
   "preferredPaymentMethod": "Card"
 }
 
@@ -30,6 +44,7 @@ Accept: application/json
 POST {{host}}/api/public/auth/login
 Content-Type: application/json
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
 
 {
   "email": "admin@cabrynt.test",
@@ -42,6 +57,7 @@ GET {{host}}/api/public/auth/me
 Accept: application/json
 
 ###
-# Logout. Clears the stored Cabrynt.Auth cookie.
+# Logout. Re-fetch a CSRF token after login before running this request.
 POST {{host}}/api/public/auth/logout
 Accept: application/json
+X-CSRF-TOKEN: {{csrfToken}}
