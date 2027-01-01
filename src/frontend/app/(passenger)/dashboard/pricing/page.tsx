@@ -15,6 +15,7 @@ const pricing = {
   },
   nightSurchargeRate: 0.15,
   minimumFare: 5,
+  vatRate: 0.21,
 }
 
 const serviceTierInfo = [
@@ -40,6 +41,8 @@ const serviceTierInfo = [
 
 export default function PricingPage() {
   const exampleSubtotal = pricing.baseFare + 10 * pricing.distanceRate + 25 * pricing.durationRate
+  const exampleVat = Math.round(exampleSubtotal * pricing.vatRate * 100) / 100
+  const exampleTotal = Math.round((exampleSubtotal + exampleVat) * 100) / 100
 
   return (
     <div className="space-y-6">
@@ -124,7 +127,7 @@ export default function PricingPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Applied between 10:00 PM and 6:00 AM</p>
+                <p className="text-sm text-muted-foreground">Applied between 10:00 PM and 6:00 AM (Porto local time)</p>
                 <p className="mt-2 text-2xl font-bold">+{(pricing.nightSurchargeRate * 100).toFixed(0)}%</p>
               </div>
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
@@ -161,7 +164,7 @@ export default function PricingPage() {
             <Info className="h-5 w-5 text-primary" />
             Example Fare Calculation
           </CardTitle>
-          <CardDescription>A 10 km, 25 minute standard ride before VAT</CardDescription>
+          <CardDescription>A 10 km, 25 minute standard ride including 21% VAT</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-lg bg-card p-4">
@@ -183,9 +186,18 @@ export default function PricingPage() {
                 <span>{pricing.serviceTierMultipliers.Standard.toFixed(1)}x</span>
               </div>
               <div className="my-2 border-t border-border" />
-              <div className="flex justify-between text-base font-bold">
-                <span>Subtotal</span>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
                 <span>{formatCurrency(exampleSubtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">VAT (21%)</span>
+                <span>{formatCurrency(exampleVat)}</span>
+              </div>
+              <div className="my-2 border-t border-border" />
+              <div className="flex justify-between text-base font-bold">
+                <span>Total</span>
+                <span>{formatCurrency(exampleTotal)}</span>
               </div>
             </div>
           </div>
